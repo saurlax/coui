@@ -6,7 +6,7 @@ A ColorOS-styled UI library for Compose Multiplatform, based on [Miuix](https://
 >
 > This library is experimental. APIs may change without notice.
 
-[![Kotlin](https://img.shields.io/badge/kotlin-2.4.10-7F52FF)](https://kotlinlang.org/)
+[![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-7F52FF)](https://kotlinlang.org/)
 [![Compose Multiplatform](https://img.shields.io/badge/compose-1.11.1-4285F4)](https://kotlinlang.org/compose-multiplatform/)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.suqi8.coui.kmp/coui-ui)](https://central.sonatype.com/search?q=g:io.github.suqi8.coui.kmp)
 [![License](https://img.shields.io/github/license/suqi8/coui)](LICENSE)
