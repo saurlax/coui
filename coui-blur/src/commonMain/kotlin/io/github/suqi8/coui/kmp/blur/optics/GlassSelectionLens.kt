@@ -8,16 +8,36 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.blur.Backdrop
+import io.github.suqi8.coui.kmp.blur.BlurColors
+import io.github.suqi8.coui.kmp.blur.ViewBlurStyle
+import io.github.suqi8.coui.kmp.blur.blendColors
 import io.github.suqi8.coui.kmp.blur.couiMaterialBlurRadius
 import io.github.suqi8.coui.kmp.blur.drawBackdrop
 import io.github.suqi8.coui.kmp.blur.effect
 import io.github.suqi8.coui.kmp.blur.runtimeShaderEffect
+import io.github.suqi8.coui.kmp.blur.toBlurColors
 
 /** Draws a clear capsule with a refracting, prismatic rim while [formation] approaches 1. */
 fun Modifier.glassSelectionLens(
     backdrop: Backdrop,
     shape: Shape,
     blurRadiusPx: Float,
+    formation: () -> Float,
+): Modifier = glassSelectionLens(backdrop, shape, blurRadiusPx, BlurColors(), formation)
+
+/** Draws the selection lens with the color layers from [style] beneath its prismatic highlights. */
+fun Modifier.glassSelectionLens(
+    backdrop: Backdrop,
+    shape: Shape,
+    style: ViewBlurStyle,
+    formation: () -> Float,
+): Modifier = glassSelectionLens(backdrop, shape, style.blurRadiusPx, style.toBlurColors(), formation)
+
+private fun Modifier.glassSelectionLens(
+    backdrop: Backdrop,
+    shape: Shape,
+    blurRadiusPx: Float,
+    materialColors: BlurColors,
     formation: () -> Float,
 ): Modifier = drawBackdrop(
     backdrop = backdrop,
@@ -29,6 +49,7 @@ fun Modifier.glassSelectionLens(
         // The outer face pulls in content beyond the outline. Keep that area in the recording.
         padding = bevel + radius * 2f
         if (blurRadiusPx > 0f) effect(BlurEffect(null, radius, radius, TileMode.Clamp))
+        blendColors(materialColors)
         if (bevel > 0f && lift > 0f) {
             val scale = downscaleFactor.toFloat()
             runtimeShaderEffect("COUISelectionLens", SELECTION_LENS_SHADER, "child") {

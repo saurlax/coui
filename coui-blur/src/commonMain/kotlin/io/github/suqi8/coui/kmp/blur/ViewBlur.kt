@@ -431,12 +431,7 @@ fun Modifier.couiViewBlur(
     shape: Shape,
     enabled: Boolean = true,
 ): Modifier {
-    val colors = BlurColors(
-        blendColors = listOf(
-            BlendColorEntry(style.layer1, style.mode1.toBlurBlendMode()),
-            BlendColorEntry(style.layer2, style.mode2.toBlurBlendMode()),
-        ),
-    )
+    val colors = style.toBlurColors()
     val radius = couiViewBlurRadius(style.blurRadiusPx)
     return this.drawBackdrop(
         backdrop = backdrop,
@@ -448,6 +443,13 @@ fun Modifier.couiViewBlur(
         enabled = enabled && !style.isNoEffect(),
     )
 }
+
+internal fun ViewBlurStyle.toBlurColors(): BlurColors = BlurColors(
+    blendColors = listOf(
+        BlendColorEntry(layer1, mode1.toBlurBlendMode()),
+        BlendColorEntry(layer2, mode2.toBlurBlendMode()),
+    ),
+)
 
 /**
  * `COUIMaterialBlurEffect.isNoEffect`: a zero radius and two layers whose ARGB value is 0, for which
