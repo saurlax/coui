@@ -55,10 +55,13 @@ internal fun FloatingNavigationSelectionLens(
         }
     }
     val trailingCenter by animateFloatAsState(pointerX ?: anchor.center.x, LensFollow)
-    val lift by animateFloatAsState(if (held) 1f else 0f, LensPress)
-    val glass = remember(backdropProvider, backdropSpec) {
+    val liftState = animateFloatAsState(if (held) 1f else 0f, LensPress)
+    val lift by liftState
+    val glass = remember(backdropProvider, backdropSpec, liftState) {
         // Sample the same page as the bar, with less blur so details bend through the lens.
-        backdropProvider.materialBackdrop(backdropSpec.copy(blurRadiusPx = backdropSpec.blurRadiusPx * 0.4f), CircleShape)
+        backdropProvider.selectionLensBackdrop(backdropSpec.copy(blurRadiusPx = backdropSpec.blurRadiusPx * 0.4f), CircleShape) {
+            liftState.value.coerceIn(0f, 1f)
+        }
     }
     val tint = COUITheme.colorScheme.labelPrimary.copy(alpha = 0.06f)
     val shadow = remember { floatingNavigationBarShadow(FloatingNavigationBarDefaults.ItemSpacing / 2) }

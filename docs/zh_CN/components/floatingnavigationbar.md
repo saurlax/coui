@@ -61,6 +61,8 @@ Scaffold(
 
 开启 `selectionLens` 后，按住导航项时，玻璃透镜会放大并浮出胶囊边缘，随手指移动和拉伸。松手后，透镜缩回胶囊内并回弹到选中项。在支持运行时着色器的平台上，开启 `materialEffect` 并通过 `LocalMaterialBackdrop` 提供基于 `glassCapsule` 的背景渲染器即可显示折射效果。
 
+可将 `MaterialBackdropProvider.selectionLensBackdrop` 接到 coui-blur 的 `glassSelectionLens`，让透镜在放大时逐渐显示边缘色散和方向性高光。
+
 ## 属性
 
 ### FloatingNavigationBar 属性

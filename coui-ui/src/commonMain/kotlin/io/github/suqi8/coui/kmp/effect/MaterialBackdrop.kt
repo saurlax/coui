@@ -54,6 +54,12 @@ fun interface MaterialBackdropProvider {
      * @param shape The outline the backdrop is clipped to, the component's own shape.
      */
     fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier
+
+    /**
+     * Paints the selection lens over a floating navigation bar. [formation] runs from 0 at
+     * rest to 1 while held. Providers can use it to fade in lens-specific optics.
+     */
+    fun selectionLensBackdrop(spec: MaterialBackdropSpec, shape: Shape, formation: () -> Float): Modifier = materialBackdrop(spec, shape)
 }
 
 /**
