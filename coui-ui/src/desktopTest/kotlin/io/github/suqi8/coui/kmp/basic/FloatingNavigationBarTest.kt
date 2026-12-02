@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +27,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.MaterialBackdropProvider
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.basic.Check
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -204,6 +208,41 @@ class FloatingNavigationBarTest {
         mainClock.advanceTimeBy(100)
         assertEquals(listOf(1), clicks)
         onNodeWithTag("item1").assertIsSelected()
+    }
+
+    @Test
+    fun selectionLensFollowsThroughTheGapAndSettlesOnTheCommittedItem() = runComposeUiTest {
+        var selected by mutableIntStateOf(0)
+        val clicks = mutableListOf<Int>()
+        setBar(selected = { selected }, selectionLens = true, onClick = {
+            clicks += it
+            selected = it
+        })
+        val first = onNodeWithTag("item0").getBoundsInRoot()
+        val second = onNodeWithTag("item1").getBoundsInRoot()
+        val lens = onNodeWithTag("lens", useUnmergedTree = true)
+        val rest = lens.getBoundsInRoot()
+        assertClose(first.centerX, rest.centerX, "resting lens")
+
+        mainClock.autoAdvance = false
+        val touchY = with(density) { ((first.top + first.bottom) / 2).toPx() }
+        onNodeWithTag("bar").performTouchInput {
+            down(Offset(first.centerX.toPx(), touchY))
+            moveTo(Offset(((first.right + second.left) / 2).toPx(), touchY))
+        }
+        mainClock.advanceTimeBy(300)
+        val held = lens.getBoundsInRoot()
+        assertTrue(held.centerX > first.centerX + 12.dp && held.centerX < second.centerX - 12.dp)
+        assertTrue(held.bottom - held.top > FloatingNavigationBarDefaults.Height)
+        assertEquals(emptyList(), clicks)
+
+        onNodeWithTag("bar").performTouchInput {
+            moveTo(Offset(second.centerX.toPx(), touchY))
+            up()
+        }
+        mainClock.advanceTimeBy(1000)
+        assertEquals(listOf(1), clicks)
+        assertClose(second.centerX, lens.getBoundsInRoot().centerX, "settled lens")
     }
 
     @Test
@@ -395,37 +434,51 @@ class FloatingNavigationBarTest {
         largeIcon: Int = -1,
         expansionVisible: () -> Boolean = { false },
         withExpansion: Boolean = false,
+        selectionLens: Boolean = false,
     ) {
         setContent {
             COUITheme {
-                Box(Modifier.width(400.dp)) {
-                    FloatingNavigationBar(
-                        modifier = Modifier.testTag("bar"),
-                        visible = visible(),
-                        expansionVisible = expansionVisible(),
-                        defaultWindowInsetsPadding = false,
-                        expansion = if (withExpansion) {
-                            { Box(Modifier.size(56.dp).testTag("expansion")) }
-                        } else {
-                            null
-                        },
-                    ) {
-                        repeat(count()) { index ->
-                            FloatingNavigationBarItem(
-                                selected = selected() == index,
-                                onClick = { onClick(index) },
-                                icon = COUIIcons.Basic.Check,
-                                label = "Item $index",
-                                modifier = Modifier.testTag("item$index"),
-                                enabled = index != disabled,
-                                largeIcon = index == largeIcon,
-                            )
+                val backdrop = if (selectionLens) {
+                    val barBlur = FloatingNavigationBarDefaults.backdropSpec(COUITheme.colorScheme.isDark).blurRadiusPx
+                    MaterialBackdropProvider { spec, _ ->
+                        if (spec.blurRadiusPx < barBlur) Modifier.testTag("lens") else Modifier
+                    }
+                } else {
+                    null
+                }
+                CompositionLocalProvider(LocalMaterialBackdrop provides backdrop) {
+                    Box(Modifier.width(400.dp)) {
+                        FloatingNavigationBar(
+                            modifier = Modifier.testTag("bar"),
+                            visible = visible(),
+                            expansionVisible = expansionVisible(),
+                            defaultWindowInsetsPadding = false,
+                            selectionLens = selectionLens,
+                            expansion = if (withExpansion) {
+                                { Box(Modifier.size(56.dp).testTag("expansion")) }
+                            } else {
+                                null
+                            },
+                        ) {
+                            repeat(count()) { index ->
+                                FloatingNavigationBarItem(
+                                    selected = selected() == index,
+                                    onClick = { onClick(index) },
+                                    icon = COUIIcons.Basic.Check,
+                                    label = "Item $index",
+                                    modifier = Modifier.testTag("item$index"),
+                                    enabled = index != disabled,
+                                    largeIcon = index == largeIcon,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
     }
+
+    private val DpRect.centerX: Dp get() = (left + right) / 2
 
     private fun assertClose(expected: Dp, actual: Dp, what: String) {
         assertTrue(abs((expected - actual).value) < 0.5f, "$what: expected $expected, got $actual")

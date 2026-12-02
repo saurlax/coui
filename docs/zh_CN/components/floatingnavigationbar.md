@@ -59,6 +59,8 @@ Scaffold(
 
 在 `FloatingNavigationBar` 中，手指在胶囊上滑动时会随手指选中其下方的导航项，选中态跟随手指移动。手指抬起时（无论在何处抬起）提交滑动结束时所在项的 `onClick`；禁用项会被跳过。普通点按调用被点项的 `onClick`。滚动父布局接管手势时，点按会被丢弃，但滑动已选中的项仍会提交（`dispatchPendingSlideItemClickIfNeeded`）。按下期间整个胶囊带有 COUI 17 触摸形变（按压缩放、橡皮筋跟随与拖拽形变），开启 `materialEffect` 时还有触摸聚光；胶囊横向移动期间触摸形变暂停（`doHorizontalMoveAnim`）。
 
+开启 `selectionLens` 后，按住导航项时，玻璃透镜会放大并浮出胶囊边缘，随手指移动和拉伸。松手后，透镜缩回胶囊内并回弹到选中项。在支持运行时着色器的平台上，开启 `materialEffect` 并通过 `LocalMaterialBackdrop` 提供基于 `glassCapsule` 的背景渲染器即可显示折射效果。
+
 ## 属性
 
 ### FloatingNavigationBar 属性
@@ -70,6 +72,7 @@ Scaffold(
 | visible                    | Boolean                   | 是否显示胶囊；切换时运行 COUI 17 显示 / 隐藏弹簧，隐藏后保留占位但不响应触摸 | true | 否 |
 | expansionVisible           | Boolean                   | 是否在胶囊旁显示 `expansion`       | true                                    | 否       |
 | materialEffect             | Boolean                   | 是否绘制 COUI 17 描边光、内阴影、触摸聚光、隐藏模糊、与 `expansion` 的融球效果，以及有 `LocalMaterialBackdrop` 时的背景模糊 | `LocalCOUIMaterialEffectEnabled.current` | 否       |
+| selectionLens              | Boolean                   | 显示选中项的玻璃透镜及滑动动效 | false | 否 |
 | showDivider                | Boolean                   | 是否在胶囊周围绘制细分割线（非 COUI 17 样式） | false                   | 否       |
 | defaultWindowInsetsPadding | Boolean                   | 是否让胶囊避开导航栏与标题栏嵌入   | true                                    | 否       |
 | color                      | Color                     | 胶囊填充色；有 `LocalMaterialBackdrop` 时由背景模糊取代 | FloatingNavigationBarDefaults.color() | 否 |

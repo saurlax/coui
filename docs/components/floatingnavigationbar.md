@@ -45,7 +45,7 @@ Scaffold(
 
 ### Selected State
 
-`FloatingNavigationBarItem` switches its icon and label instantly between the selected color (`#E6000000`) and the unselected color (`#B8000000`); there is no indicator, press mask or haptic feedback. A pointer hovering a normal item, or keyboard focus on it, fades in COUI's hover / focus mask behind the icon and the label: a pill reaching 8dp past the item's sides (`COUIMaskRippleDrawable`, `?couiColorHover` / `?couiColorFocus`, each on a response 0.3 spring); the large icon item has none. The selected item offers no click action to accessibility services, as in `setupItemAccessibility`.
+`FloatingNavigationBarItem` switches its icon and label instantly between the selected color (`#E6000000`) and the unselected color (`#B8000000`); by default there is no indicator, press mask or haptic feedback. A pointer hovering a normal item, or keyboard focus on it, fades in COUI's hover / focus mask behind the icon and the label: a pill reaching 8dp past the item's sides (`COUIMaskRippleDrawable`, `?couiColorHover` / `?couiColorFocus`, each on a response 0.3 spring); the large icon item has none. The selected item offers no click action to accessibility services, as in `setupItemAccessibility`.
 
 ### Item Changes and Labels
 
@@ -59,6 +59,8 @@ With `expansion` and `expansionVisible`, the expansion view slides out from behi
 
 In a `FloatingNavigationBar`, sliding a finger across the capsule selects the item under it as it moves, so the selection follows the finger. The item the slide ends on is committed through its `onClick` when the finger lifts, wherever it lifts; disabled items are skipped. A plain tap calls the tapped item's `onClick`. When a scrolling parent takes the gesture over, the tap is dropped but an item the slide has already selected is still committed (`dispatchPendingSlideItemClickIfNeeded`). While the finger is down, the whole capsule takes the COUI 17 touch motion (press scale, rubber-band follow and drag deformation) and, with `materialEffect`, a touch spotlight; the touch motion pauses while the capsule slides sideways (`doHorizontalMoveAnim`).
 
+Enable `selectionLens` to add a glass lens behind the selected item. Pressing a tab raises the lens beyond the capsule. It tracks the finger, stretches in motion and springs back into the capsule on release. Enable `materialEffect` and supply a `LocalMaterialBackdrop` provider backed by `glassCapsule` for refraction on platforms with runtime shaders.
+
 ## Properties
 
 ### FloatingNavigationBar Properties
@@ -70,6 +72,7 @@ In a `FloatingNavigationBar`, sliding a finger across the capsule selects the it
 | visible                    | Boolean                  | Whether the capsule is shown; changes run the COUI 17 show / hide springs, a hidden bar keeps its space but takes no touches | true | No |
 | expansionVisible           | Boolean                  | Whether `expansion` is shown beside the capsule | true                           | No       |
 | materialEffect             | Boolean                  | Draw the COUI 17 edge lighting, inner shadow, touch spotlight, hide blur, the metaball merge with `expansion` and, with a `LocalMaterialBackdrop` provider, the backdrop blur | `LocalCOUIMaterialEffectEnabled.current` | No       |
+| selectionLens              | Boolean                  | Show the glass selection lens and animate it during slide-to-select | false | No |
 | showDivider                | Boolean                  | Show a thin divider ring around the capsule (not part of COUI 17) | false        | No       |
 | defaultWindowInsetsPadding | Boolean                  | Keep the capsule above the navigation and caption bars | true                    | No       |
 | color                      | Color                    | Capsule fill; replaced by the backdrop blur when a `LocalMaterialBackdrop` provider is present | FloatingNavigationBarDefaults.color() | No |

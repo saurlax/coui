@@ -165,6 +165,9 @@ import kotlin.math.roundToInt
  *   inner shadow, the touch spotlight, the hide blur, the metaball merge with [expansion] and, with
  *   a [LocalMaterialBackdrop] provider, the backdrop blur. Defaults to
  *   [LocalCOUIMaterialEffectEnabled].
+ * @param selectionLens Show a refractive lens behind the selected item. Pressing raises it beyond
+ *   the capsule, where it tracks the finger until it springs back to the committed item.
+ *   Requires [materialEffect], runtime shaders and a [LocalMaterialBackdrop] provider.
  * @param showDivider Whether to draw a thin divider ring around the capsule (not part of COUI 17).
  * @param defaultWindowInsetsPadding Whether to keep the capsule above the navigation and caption bars.
  * @param color The capsule fill. Defaults to COUI's opaque `?couiColorBar`; replaced by the backdrop
@@ -191,6 +194,7 @@ fun FloatingNavigationBar(
     visible: Boolean = true,
     expansionVisible: Boolean = true,
     materialEffect: Boolean = LocalCOUIMaterialEffectEnabled.current,
+    selectionLens: Boolean = false,
     showDivider: Boolean = false,
     defaultWindowInsetsPadding: Boolean = true,
     color: Color = FloatingNavigationBarDefaults.color(),
@@ -316,6 +320,7 @@ fun FloatingNavigationBar(
                         shadowElevation = shadowElevation,
                         backdropProvider = backdropProvider,
                         backgroundModifier = backgroundModifier,
+                        selectionLens = selectionLens,
                         content = content,
                     )
                 }
@@ -459,6 +464,7 @@ internal fun FloatingNavigationBarCapsule(
     shadowElevation: Dp,
     backdropProvider: MaterialBackdropProvider?,
     backgroundModifier: Modifier = Modifier,
+    selectionLens: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -516,6 +522,9 @@ internal fun FloatingNavigationBarCapsule(
     val spotlight = remember { SpotLightState() }
     val stroke = if (isDark) FloatingNavigationBarStrokeDark else FloatingNavigationBarStrokeLight
     val spotType = SpotLightType.OpaqueMedium2
+    val lensBackdrop = backdropProvider?.takeIf { selectionLens && shaders != null }
+    val lensEnabled = lensBackdrop != null
+    val layerOverflow = if (lensEnabled) maxOf(shadowOverflow, FloatingNavigationLensOverflow) else shadowOverflow
     val backdropModifier = if (backdropProvider != null) {
         val spec = FloatingNavigationBarDefaults.backdropSpec(isDark)
         val backdropShape = remember(cornerRadius) { SquircleShape(cornerRadius, COUIRoundCorner.UnspecifiedWeight) }
@@ -580,6 +589,18 @@ internal fun FloatingNavigationBarCapsule(
                         },
                     ),
             )
+            // The held lens can rise past the capsule outline. Keep it above the clipped backdrop
+            // but below the existing item content.
+            if (lensBackdrop != null) {
+                Box {
+                    FloatingNavigationSelectionLens(
+                        state = state,
+                        backdropProvider = lensBackdrop,
+                        backdropSpec = FloatingNavigationBarDefaults.backdropSpec(isDark),
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            }
             CompositionLocalProvider(LocalFloatingNavigationBarState provides state) {
                 content()
             }
@@ -587,7 +608,7 @@ internal fun FloatingNavigationBarCapsule(
         modifier = Modifier
             // The show / hide fade and blur render the capsule offscreen: the layer reaches past
             // it so the drop shadow is not cut off.
-            .graphicsLayerWithOverflow(shadowOverflow) {
+            .graphicsLayerWithOverflow(layerOverflow) {
                 this.alpha = alpha.value
                 scaleX = scale.value
                 scaleY = scale.value
@@ -606,55 +627,65 @@ internal fun FloatingNavigationBarCapsule(
             .then(if (shadowElevation > 0.dp) Modifier.dropShadow(shape = shape, shadow = floatingNavigationBarShadow(shadowElevation)) else Modifier)
             .then(
                 if (visible) {
-                    Modifier.pointerInput(state, shaders != null) {
+                    Modifier.pointerInput(state, shaders != null, lensEnabled) {
                         val spot = shaders != null
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             if (spot) scope.launch { spotlight.glow(down.position) }
                             val downItem = state.itemAt(down.position)
+                            if (lensEnabled && downItem?.enabled == true) {
+                                state.lensPressedItem = downItem
+                                state.lensPointerX = down.position.x
+                            }
                             var slideItem: FloatingNavigationItemHandle? = null
                             var upPosition: Offset? = null
                             var cancelled = false
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                // A scrolling parent took the gesture (ACTION_CANCEL).
-                                if (change.isConsumed && change.positionChangedIgnoreConsumed()) {
-                                    cancelled = true
-                                    break
-                                }
-                                if (!change.pressed) {
-                                    upPosition = change.position
-                                    break
-                                }
-                                if (change.position != change.previousPosition) {
-                                    val position = change.position
-                                    if (spot) scope.launch { spotlight.follow(position) }
-                                    val inBounds = position.x in 0f..size.width.toFloat() &&
-                                        position.y in 0f..size.height.toFloat()
-                                    if (inBounds) {
-                                        val item = state.itemAt(position)
-                                        if (item != null && item.enabled && item !== state.currentSelection()) {
-                                            state.slideTarget = item
-                                            slideItem = item
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    // A scrolling parent took the gesture (ACTION_CANCEL).
+                                    if (change.isConsumed && change.positionChangedIgnoreConsumed()) {
+                                        cancelled = true
+                                        break
+                                    }
+                                    if (!change.pressed) {
+                                        upPosition = change.position
+                                        break
+                                    }
+                                    if (change.position != change.previousPosition) {
+                                        val position = change.position
+                                        if (spot) scope.launch { spotlight.follow(position) }
+                                        val inBounds = position.x in 0f..size.width.toFloat() &&
+                                            position.y in 0f..size.height.toFloat()
+                                        if (inBounds) {
+                                            if (state.lensPressedItem != null) state.lensPointerX = position.x
+                                            val item = state.itemAt(position)
+                                            if (item != null && item.enabled && item !== state.currentSelection()) {
+                                                state.slideTarget = item
+                                                slideItem = item
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            if (spot) scope.launch { spotlight.extinguish() }
-                            // A slide commits the item it ended on, wherever the finger lifts; a plain
-                            // tap clicks the item under the finger. When a scrolling parent takes the
-                            // gesture over (ACTION_CANCEL) the tap is dropped, but an item the slide has
-                            // already selected is still committed (dispatchPendingSlideItemClickIfNeeded).
-                            val target = if (cancelled) {
-                                slideItem?.takeIf { it.enabled }
-                            } else {
-                                slideItem ?: upPosition?.let { position ->
-                                    state.itemAt(position)?.takeIf { it === downItem && it.enabled }
+                                // A slide commits the item it ended on, wherever the finger lifts; a plain
+                                // tap clicks the item under the finger. When a scrolling parent takes the
+                                // gesture over (ACTION_CANCEL) the tap is dropped, but an item the slide has
+                                // already selected is still committed (dispatchPendingSlideItemClickIfNeeded).
+                                val target = if (cancelled) {
+                                    slideItem?.takeIf { it.enabled }
+                                } else {
+                                    slideItem ?: upPosition?.let { position ->
+                                        state.itemAt(position)?.takeIf { it === downItem && it.enabled }
+                                    }
                                 }
+                                target?.onClick?.invoke()
+                            } finally {
+                                state.slideTarget = null
+                                state.lensPointerX = null
+                                state.lensPressedItem = null
+                                if (spot) scope.launch { spotlight.extinguish() }
                             }
-                            target?.onClick?.invoke()
-                            state.slideTarget = null
                         }
                     }
                 } else {
@@ -663,7 +694,7 @@ internal fun FloatingNavigationBarCapsule(
             )
             .selectableGroup(),
     ) { measurables, constraints ->
-        val itemMeasurables = measurables.drop(1)
+        val itemMeasurables = measurables.drop(if (lensEnabled) 2 else 1)
         val geometry = floatingNavigationBarLayout(
             itemCount = itemMeasurables.size,
             maxWidth = constraints.maxWidth,
@@ -675,7 +706,9 @@ internal fun FloatingNavigationBarCapsule(
         val width = if (state.initialized) state.menuWidth.value.roundToInt() else geometry.width
         val height = FloatingNavigationBarDefaults.Height.roundToPx()
         val itemHeight = min(FloatingNavigationBarDefaults.ItemHeight.roundToPx(), height)
-        val background = measurables[0].measure(Constraints.fixed(max(width, 0), height))
+        val surfaceConstraints = Constraints.fixed(max(width, 0), height)
+        val background = measurables[0].measure(surfaceConstraints)
+        val selectionOverlay = if (lensEnabled) measurables[1].measure(surfaceConstraints) else null
         val handles = itemMeasurables.map { it.layoutId as? FloatingNavigationItemHandle }
         handles.forEach { handle -> if (handle != null && handle.itemWidth != geometry.itemWidth) handle.itemWidth = geometry.itemWidth }
         val placeables = itemMeasurables.map { it.measure(Constraints.fixed(geometry.itemWidth, itemHeight)) }
@@ -700,6 +733,7 @@ internal fun FloatingNavigationBarCapsule(
         val largeIconOverflow = FloatingNavigationBarDefaults.LargeIconOverflow.roundToPx()
         layout(width, height) {
             background.place(0, 0)
+            selectionOverlay?.place(0, 0)
             val top = (height - itemHeight) / 2
             val bounds = ArrayList<Rect>(placeables.size)
             val largeBounds = ArrayList<Rect?>(placeables.size)
@@ -1319,7 +1353,7 @@ internal data class FloatingNavigationBarTargets(
 /** What the [FloatingNavigationBar] knows about one of its [FloatingNavigationBarItem]s. */
 @Stable
 internal class FloatingNavigationItemHandle {
-    var selected: Boolean = false
+    var selected by mutableStateOf(false)
     var enabled: Boolean = true
     var largeIcon: Boolean = false
     var onClick: () -> Unit = {}
@@ -1347,10 +1381,10 @@ private class FloatingNavigationItemWidthChange {
 @Stable
 internal class FloatingNavigationBarState {
     /** The items in layout order, written by the measure pass. */
-    var items: List<FloatingNavigationItemHandle?> = emptyList()
+    var items by mutableStateOf<List<FloatingNavigationItemHandle?>>(emptyList())
 
     /** The item bounds in the capsule's coordinates, written by the placement pass. */
-    var itemBounds: List<Rect> = emptyList()
+    var itemBounds by mutableStateOf<List<Rect>>(emptyList())
 
     /**
      * The large-icon bounds of each item (null for a normal item), in the capsule's coordinates.
@@ -1363,6 +1397,8 @@ internal class FloatingNavigationBarState {
      * selection until the finger lifts (`COUIBottomFloatingNavigationBarMenuView.setSelectedItem`).
      */
     var slideTarget by mutableStateOf<FloatingNavigationItemHandle?>(null)
+    var lensPressedItem by mutableStateOf<FloatingNavigationItemHandle?>(null)
+    var lensPointerX by mutableStateOf<Float?>(null)
 
     /**
      * The capsule width the items need, written by the capsule's measure pass and read by the bar
