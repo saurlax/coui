@@ -61,6 +61,8 @@ In a `FloatingNavigationBar`, sliding a finger across the capsule selects the it
 
 Enable `selectionLens` to add a glass lens behind the selected item. Pressing a tab raises the lens beyond the capsule. It tracks the finger, stretches in motion and springs back into the capsule on release. Enable `materialEffect` and supply a `LocalMaterialBackdrop` provider backed by `glassCapsule` for refraction on platforms with runtime shaders.
 
+After a press starts on an enabled tab, a horizontal drag continues to choose tabs even when the finger moves above or below the capsule. The lens follows vertical motion with elastic resistance.
+
 Override `MaterialBackdropProvider.selectionLensBackdrop` with `glassSelectionLens` from coui-blur to add color dispersion and directional highlights around the held lens. The provider receives the formation progress so these optics fade in as the lens rises.
 
 ## Properties

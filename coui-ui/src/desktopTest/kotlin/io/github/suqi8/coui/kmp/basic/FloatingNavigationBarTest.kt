@@ -236,13 +236,21 @@ class FloatingNavigationBarTest {
         assertTrue(held.bottom - held.top > FloatingNavigationBarDefaults.Height)
         assertEquals(emptyList(), clicks)
 
+        val outsideY = with(density) { first.bottom.toPx() + 30.dp.toPx() }
         onNodeWithTag("bar").performTouchInput {
-            moveTo(Offset(second.centerX.toPx(), touchY))
-            up()
+            moveTo(Offset(second.centerX.toPx(), outsideY))
         }
+        mainClock.advanceTimeBy(300)
+        val outside = lens.getBoundsInRoot()
+        assertTrue(outside.centerX > held.centerX + 12.dp)
+        assertTrue(outside.centerY > held.centerY + 3.dp)
+        assertEquals(emptyList(), clicks)
+        onNodeWithTag("item1").assertIsSelected()
+        onNodeWithTag("bar").performTouchInput { up() }
         mainClock.advanceTimeBy(1000)
         assertEquals(listOf(1), clicks)
         assertClose(second.centerX, lens.getBoundsInRoot().centerX, "settled lens")
+        assertClose(rest.centerY, lens.getBoundsInRoot().centerY, "settled lens height")
     }
 
     @Test
@@ -479,6 +487,7 @@ class FloatingNavigationBarTest {
     }
 
     private val DpRect.centerX: Dp get() = (left + right) / 2
+    private val DpRect.centerY: Dp get() = (top + bottom) / 2
 
     private fun assertClose(expected: Dp, actual: Dp, what: String) {
         assertTrue(abs((expected - actual).value) < 0.5f, "$what: expected $expected, got $actual")

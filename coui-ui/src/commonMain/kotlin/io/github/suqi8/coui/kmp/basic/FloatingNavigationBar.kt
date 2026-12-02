@@ -115,6 +115,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -635,7 +636,7 @@ internal fun FloatingNavigationBarCapsule(
                             val downItem = state.itemAt(down.position)
                             if (lensEnabled && downItem?.enabled == true) {
                                 state.lensPressedItem = downItem
-                                state.lensPointerX = down.position.x
+                                state.lensDrag = FloatingNavigationLensDrag(down.position.x, 0f)
                             }
                             var slideItem: FloatingNavigationItemHandle? = null
                             var upPosition: Offset? = null
@@ -658,13 +659,21 @@ internal fun FloatingNavigationBarCapsule(
                                         if (spot) scope.launch { spotlight.follow(position) }
                                         val inBounds = position.x in 0f..size.width.toFloat() &&
                                             position.y in 0f..size.height.toFloat()
-                                        if (inBounds) {
-                                            if (state.lensPressedItem != null) state.lensPointerX = position.x
-                                            val item = state.itemAt(position)
-                                            if (item != null && item.enabled && item !== state.currentSelection()) {
-                                                state.slideTarget = item
-                                                slideItem = item
-                                            }
+                                        val lensHeld = state.lensDrag != null
+                                        if (lensHeld) {
+                                            state.lensDrag = FloatingNavigationLensDrag(position.x, position.y - down.position.y)
+                                        }
+                                        val item = when {
+                                            inBounds -> state.itemAt(position)
+
+                                            lensHeld && abs(position.x - down.position.x) > viewConfiguration.touchSlop ->
+                                                state.itemAt(Offset(position.x, size.height / 2f))
+
+                                            else -> null
+                                        }
+                                        if (item != null && item.enabled && item !== state.currentSelection()) {
+                                            state.slideTarget = item
+                                            slideItem = item
                                         }
                                     }
                                 }
@@ -682,7 +691,7 @@ internal fun FloatingNavigationBarCapsule(
                                 target?.onClick?.invoke()
                             } finally {
                                 state.slideTarget = null
-                                state.lensPointerX = null
+                                state.lensDrag = null
                                 state.lensPressedItem = null
                                 if (spot) scope.launch { spotlight.extinguish() }
                             }
@@ -1398,7 +1407,7 @@ internal class FloatingNavigationBarState {
      */
     var slideTarget by mutableStateOf<FloatingNavigationItemHandle?>(null)
     var lensPressedItem by mutableStateOf<FloatingNavigationItemHandle?>(null)
-    var lensPointerX by mutableStateOf<Float?>(null)
+    var lensDrag by mutableStateOf<FloatingNavigationLensDrag?>(null)
 
     /**
      * The capsule width the items need, written by the capsule's measure pass and read by the bar

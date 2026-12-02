@@ -29,7 +29,9 @@ import kotlin.math.roundToInt
 private val LensFollow = TouchMotion.spring(response = 0.14f, bounce = 0f, visibilityThreshold = 0.5f)
 private val LensSettle = TouchMotion.spring(response = 0.35f, bounce = 0.35f, visibilityThreshold = 0.5f)
 private val LensPress = TouchMotion.spring(response = 0.3f, bounce = 0.2f, visibilityThreshold = 0.001f)
-internal val FloatingNavigationLensOverflow = FloatingNavigationBarDefaults.ItemSpacing * 3
+internal val FloatingNavigationLensOverflow = FloatingNavigationBarDefaults.ItemSpacing * 4
+
+internal data class FloatingNavigationLensDrag(val x: Float, val verticalDelta: Float)
 
 @Composable
 internal fun FloatingNavigationSelectionLens(
@@ -40,8 +42,9 @@ internal fun FloatingNavigationSelectionLens(
 ) {
     val item = state.currentSelection() ?: state.lensPressedItem ?: return
     val anchor = state.itemBounds.getOrNull(state.items.indexOf(item)) ?: return
-    val pointerX = state.lensPointerX
-    val held = pointerX != null
+    val drag = state.lensDrag
+    val pointerX = drag?.x
+    val held = drag != null
     val settleCenter = remember { Animatable(anchor.center.x, visibilityThreshold = 0.5f) }
     var lastHeldCenter by remember { mutableStateOf<Float?>(null) }
     SideEffect { if (pointerX != null) lastHeldCenter = pointerX }
@@ -55,6 +58,7 @@ internal fun FloatingNavigationSelectionLens(
         }
     }
     val trailingCenter by animateFloatAsState(pointerX ?: anchor.center.x, LensFollow)
+    val verticalDelta by animateFloatAsState(drag?.verticalDelta ?: 0f, if (held) LensFollow else LensSettle)
     val liftState = animateFloatAsState(if (held) 1f else 0f, LensPress)
     val lift by liftState
     val glass = remember(backdropProvider, backdropSpec, liftState) {
@@ -89,11 +93,13 @@ internal fun FloatingNavigationSelectionLens(
             .coerceIn(0, width + 2 * overhang)
         val lensHeight = (anchor.height + spacing * (4f * press - strain - 0.5f)).roundToInt()
             .coerceAtLeast(0)
+        val verticalLimit = spacing * 1.5f
+        val verticalOffset = (verticalLimit * verticalDelta / (verticalLimit + abs(verticalDelta))).roundToInt()
         val lens = measurables.single().measure(Constraints.fixed(lensWidth, lensHeight))
         layout(width, height) {
             // Bounds and pointer positions already use physical coordinates, including in RTL.
             val left = (center - lensWidth / 2f).roundToInt().coerceIn(-overhang, width - lensWidth + overhang)
-            lens.place(left, (height - lensHeight) / 2)
+            lens.place(left, (height - lensHeight) / 2 + verticalOffset)
         }
     }
 }
