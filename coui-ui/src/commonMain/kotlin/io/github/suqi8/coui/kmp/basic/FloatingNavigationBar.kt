@@ -525,6 +525,7 @@ internal fun FloatingNavigationBarCapsule(
     val spotType = SpotLightType.OpaqueMedium2
     val lensBackdrop = backdropProvider?.takeIf { selectionLens && shaders != null }
     val lensEnabled = lensBackdrop != null
+    val lensSource = remember(lensBackdrop) { lensBackdrop?.selectionLensSource() ?: Modifier }
     val layerOverflow = if (lensEnabled) maxOf(shadowOverflow, FloatingNavigationLensOverflow) else shadowOverflow
     val backdropModifier = if (backdropProvider != null) {
         val spec = FloatingNavigationBarDefaults.backdropSpec(isDark)
@@ -540,6 +541,7 @@ internal fun FloatingNavigationBarCapsule(
             // icon can rise out of the capsule like COUI's overlay floating icon.
             Box(
                 modifier = Modifier
+                    .then(lensSource)
                     .then(
                         if (showDivider) {
                             Modifier

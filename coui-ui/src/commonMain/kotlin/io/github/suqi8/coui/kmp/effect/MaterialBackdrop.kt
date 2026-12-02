@@ -56,6 +56,12 @@ fun interface MaterialBackdropProvider {
     fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier
 
     /**
+     * Captures the floating navigation capsule surface for the selection lens. The modifier is
+     * applied before the capsule draws its tint and rim. The lens and items are sibling layers.
+     */
+    fun selectionLensSource(): Modifier = Modifier
+
+    /**
      * Paints the selection lens over a floating navigation bar. [formation] runs from 0 at
      * rest to 1 while held. Providers can use it to fade in lens-specific optics.
      */

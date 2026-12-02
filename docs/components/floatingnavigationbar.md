@@ -65,6 +65,8 @@ After a press starts on an enabled tab, a horizontal drag continues to choose ta
 
 Override `MaterialBackdropProvider.selectionLensBackdrop` with `glassSelectionLens` from coui-blur to add color dispersion and directional highlights around the held lens. The provider receives the formation progress so these optics fade in as the lens rises.
 
+To show the capsule outline through the lens, capture its surface with `selectionLensSource` and pass that layer alongside the page backdrop. The lens and tab content stay outside that recording.
+
 ## Properties
 
 ### FloatingNavigationBar Properties

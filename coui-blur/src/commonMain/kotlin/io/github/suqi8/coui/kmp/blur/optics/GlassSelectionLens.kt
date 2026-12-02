@@ -4,11 +4,16 @@ package io.github.suqi8.coui.kmp.blur.optics
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.blur.Backdrop
 import io.github.suqi8.coui.kmp.blur.BlurColors
+import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.ViewBlurStyle
 import io.github.suqi8.coui.kmp.blur.blendColors
 import io.github.suqi8.coui.kmp.blur.couiMaterialBlurRadius
@@ -32,6 +37,33 @@ fun Modifier.glassSelectionLens(
     style: ViewBlurStyle,
     formation: () -> Float,
 ): Modifier = glassSelectionLens(backdrop, shape, style.blurRadiusPx, style.toBlurColors(), formation)
+
+/**
+ * Refracts the page and the rendered capsule together. [capsule] must capture only the bar
+ * surface beneath the lens, so the actual material and outline can be seen through it.
+ */
+fun Modifier.glassSelectionLens(
+    backdrop: LayerBackdrop,
+    capsule: LayerBackdrop,
+    shape: Shape,
+    blurRadiusPx: Float,
+    formation: () -> Float,
+): Modifier {
+    val scene = object : Backdrop {
+        override val isCoordinatesDependent: Boolean get() = true
+
+        override fun DrawScope.drawBackdrop(
+            density: Density,
+            coordinates: LayoutCoordinates?,
+            layerBlock: (GraphicsLayerScope.() -> Unit)?,
+            downscaleFactor: Int,
+        ) {
+            with(backdrop) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
+            with(capsule) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
+        }
+    }
+    return glassSelectionLens(scene, shape, blurRadiusPx, formation)
+}
 
 private fun Modifier.glassSelectionLens(
     backdrop: Backdrop,
