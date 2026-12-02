@@ -65,7 +65,7 @@ Scaffold(
 
 可将 `MaterialBackdropProvider.selectionLensBackdrop` 接到 coui-blur 的 `glassSelectionLens`，让透镜在放大时逐渐显示边缘色散和方向性高光。
 
-通过 `selectionLensSource` 采集胶囊表面，并与页面背景一起交给透镜渲染器，便可透过透镜看到胶囊轮廓。透镜与导航项在该采集层之外绘制。
+通过 `selectionLensSource` 采集胶囊表面，并与页面背景一起交给透镜渲染器，便可透过透镜看到胶囊轮廓。用 `Modifier.layerBackdrop(capsuleBackdrop, drawFromRecording = true)` 可复用该录制层来显示胶囊。透镜与导航项在该采集层之外绘制。
 
 ## 属性
 
